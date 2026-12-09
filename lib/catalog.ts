@@ -61,3 +61,18 @@ export const TARIFF_PRESETS = [
   { band: "B", hours: "16+ hrs/day", rate: 63 },
   { band: "C", hours: "12+ hrs/day", rate: 50 },
 ];
+
+const KEYWORDS: [Category, RegExp][] = [
+  ["Refrigeration", /fridge|freezer|refrigerat|cooler box/i],
+  ["Cooling", /\bfan\b|\bac\b|air ?con|cooler/i],
+  ["Lighting", /bulb|light|lamp|led|tube/i],
+  ["Laundry", /\biron\b|wash|clothes dryer|tumble|laundry/i],
+  ["Kitchen", /kettle|microwave|oven|blender|toaster|cooker|fryer|stove|dispenser/i],
+  ["Water", /pump|water|geyser|heater/i],
+  ["Electronics", /tv|television|laptop|phone|charger|router|decoder|computer|monitor|speaker|printer|console|radio|projector/i],
+];
+
+/** Best-effort category from a free-typed name. The user can always change it. */
+export function guessCategory(name: string): Category {
+  return KEYWORDS.find(([, re]) => re.test(name))?.[0] ?? "Other";
+}

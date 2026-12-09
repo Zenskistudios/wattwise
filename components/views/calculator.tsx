@@ -42,7 +42,7 @@ export function CalculatorView() {
             </div>
           </>
         ) : (
-          <EmptyState icon={Plug} title="Nothing added yet" text="Start with a fan, fridge or bulb. Quick start fills typical values for you." />
+          <EmptyState icon={Plug} title="Nothing added yet" text="Type any appliance you want to check, such as a hair dryer or a sewing machine." />
         )}
       </Card>
       <EstimateNote />

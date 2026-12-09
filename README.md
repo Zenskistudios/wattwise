@@ -105,8 +105,8 @@ Open [http://localhost:3000](http://localhost:3000). No environment variables ar
 ## Using the app
 
 1. **Open WATTWISE.** Until you add something, you see an example home marked as **Sample data**.
-2. **Go to the Energy Calculator.** Pick a preset under *Quick start*, or type your own appliance.
-3. **Check the power rating.** It is usually printed on the appliance or its adapter, in watts.
+2. **Go to the Energy Calculator.** Type any appliance you want to check. Suggestions and a *Common appliances* list are optional shortcuts that fill typical values.
+3. **Check the power rating.** It is usually printed on the appliance or its adapter, in watts. If you only know volts and amps, use *Don't know the watts?* (watts = volts × amps).
 4. **Set your usage:** quantity, hours per day and days per month.
 5. **Enter your tariff.** Find the rate per kWh on your bill or prepaid token receipt.
 6. **Add the appliance.** The sample data is replaced by your own figures.
@@ -116,7 +116,7 @@ Open [http://localhost:3000](http://localhost:3000). No environment variables ar
 
 | Field | Allowed values |
 | --- | --- |
-| Name | Required, up to 60 characters |
+| Name | Required, up to 60 characters. Anything you like. The category is guessed from the name and you can change it |
 | Power rating (each) | Above 0, up to 100,000 W |
 | Quantity | Whole number, 1 to 500 |
 | Hours used daily | Above 0, up to 24 (decimals allowed) |

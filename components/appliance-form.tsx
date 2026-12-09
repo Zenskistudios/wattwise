@@ -1,8 +1,8 @@
 "use client";
 
 import { Info } from "lucide-react";
-import { useEffect, useState } from "react";
-import { PRESETS } from "@/lib/catalog";
+import { useEffect, useRef, useState } from "react";
+import { PRESETS, guessCategory } from "@/lib/catalog";
 import { dailyKwh, monthlyKwh, validate, type Errors, type FormValues } from "@/lib/energy";
 import { kwh } from "@/lib/format";
 import { CATEGORIES, type Appliance, type ApplianceInput, type Category } from "@/lib/types";
@@ -43,6 +43,10 @@ export function ApplianceForm({
   const saved = data.settings.tariff;
   const [values, setValues] = useState<FormValues>(() => (editing ? fromAppliance(editing, saved) : blank(saved)));
   const [errors, setErrors] = useState<Errors>({});
+  const [volts, setVolts] = useState("230");
+  const [amps, setAmps] = useState("");
+  // Once the user picks a category themselves, stop guessing it from the name.
+  const categoryTouched = useRef(Boolean(editing));
 
   useEffect(() => {
     setValues((v) => ({ ...v, tariff: String(saved) }));
@@ -52,6 +56,29 @@ export function ApplianceForm({
     setValues((v) => ({ ...v, [key]: e.target.value }));
     setErrors((x) => ({ ...x, [key]: undefined }));
   };
+
+  const applyPreset = (preset: ApplianceInput) => {
+    categoryTouched.current = true;
+    setValues((v) => fromAppliance(preset, Number(v.tariff) || saved));
+    setErrors({});
+  };
+
+  const onName = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const name = e.target.value;
+    const exact = PRESETS.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
+    setErrors((x) => ({ ...x, name: undefined }));
+    setValues((v) => {
+      // Picking a suggestion fills the blanks. Anything already typed is kept.
+      if (exact && v.watts === "" && v.hoursPerDay === "") {
+        categoryTouched.current = true;
+        return { ...fromAppliance({ ...exact, name }, Number(v.tariff) || saved) };
+      }
+      return { ...v, name, category: categoryTouched.current ? v.category : guessCategory(name) };
+    });
+  };
+
+  const voltAmpWatts = Number(volts) * Number(amps);
+  const canUseVoltAmps = voltAmpWatts > 0 && Number.isFinite(voltAmpWatts);
 
   const check = validate(values);
   // The preview needs the numbers only; a missing name should not hide it.
@@ -76,46 +103,32 @@ export function ApplianceForm({
   return (
     <form onSubmit={submit} noValidate className={cx("grid gap-5", split && "lg:grid-cols-[1.3fr_1fr]")}>
       <div className="min-w-0 space-y-4">
-        {!editing && (
-          <Field label="Quick start" hint="Fills typical values. Check your appliance's label and adjust.">
-            {(p) => (
-              <select
-                {...p}
-                className="input"
-                value=""
-                onChange={(e) => {
-                  const preset = PRESETS.find((x) => x.name === e.target.value);
-                  if (preset) {
-                    setValues(fromAppliance(preset, Number(values.tariff) || saved));
-                    setErrors({});
-                  }
-                }}
-              >
-                <option value="">Choose a common appliance…</option>
-                {PRESETS.map((x) => (
-                  <option key={x.name} value={x.name}>
-                    {x.name} ({x.watts} W)
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        )}
-
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Appliance name" error={errors.name}>
-            {(p) => <input {...p} name="name" className="input" value={values.name} onChange={set("name")} placeholder="e.g. Bedroom fan" maxLength={60} />}
+            {(p) => (
+              <>
+                <input {...p} name="name" list="appliance-suggestions" autoComplete="off" className="input" value={values.name} onChange={onName} placeholder="Type anything, e.g. Hair dryer" maxLength={60} />
+                <datalist id="appliance-suggestions">
+                  {PRESETS.map((x) => (
+                    <option key={x.name} value={x.name} />
+                  ))}
+                </datalist>
+              </>
+            )}
           </Field>
           <Field label="Category">
             {(p) => (
-              <select {...p} className="input" value={values.category} onChange={(e) => setValues((v) => ({ ...v, category: e.target.value as Category }))}>
+              <select {...p} className="input" value={values.category} onChange={(e) => {
+                  categoryTouched.current = true;
+                  setValues((v) => ({ ...v, category: e.target.value as Category }));
+                }}>
                 {CATEGORIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
             )}
           </Field>
-          <Field label="Power rating" suffix="watts, each" error={errors.watts} hint="1 HP is about 746 W of motor output.">
+          <Field label="Power rating" suffix="watts, each" error={errors.watts} hint="Printed on the label or adapter. No label? Use the helper below.">
             {(p) => <input {...p} {...numberProps} name="watts" value={values.watts} onChange={set("watts")} placeholder="e.g. 60" />}
           </Field>
           <Field label="Quantity" error={errors.quantity}>
@@ -132,6 +145,44 @@ export function ApplianceForm({
         <Field label="Electricity tariff" suffix="₦ per kWh" error={errors.tariff} hint="Check your bill or token receipt. Saving applies this rate to all appliances.">
           {(p) => <input {...p} {...numberProps} name="tariff" value={values.tariff} onChange={set("tariff")} />}
         </Field>
+
+        <details className="rounded-xl border border-line bg-white p-3 text-sm">
+          <summary className="cursor-pointer font-semibold">Don't know the watts?</summary>
+          <p className="mt-2 text-xs text-muted">Watts = volts × amps. Many labels show amps (A) instead of watts. A 1 HP motor is roughly 746 W.</p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Field label="Volts" suffix="V">
+              {(p) => <input {...p} {...numberProps} value={volts} onChange={(e) => setVolts(e.target.value)} />}
+            </Field>
+            <Field label="Amps" suffix="A">
+              {(p) => <input {...p} {...numberProps} value={amps} onChange={(e) => setAmps(e.target.value)} placeholder="e.g. 4.5" />}
+            </Field>
+          </div>
+          <Button
+            variant="secondary"
+            className="mt-3"
+            disabled={!canUseVoltAmps}
+            onClick={() => {
+              setValues((v) => ({ ...v, watts: String(Math.round(voltAmpWatts * 100) / 100) }));
+              setErrors((x) => ({ ...x, watts: undefined }));
+            }}
+          >
+            {canUseVoltAmps ? `Use ${Math.round(voltAmpWatts)} W` : "Use these values"}
+          </Button>
+        </details>
+
+        {!editing && (
+          <details className="rounded-xl border border-line bg-white p-3 text-sm">
+            <summary className="cursor-pointer font-semibold">Common appliances (optional)</summary>
+            <p className="mt-2 text-xs text-muted">Tap one to fill typical values, then change anything. Or ignore this and enter your own.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {PRESETS.map((x) => (
+                <button key={x.name} type="button" onClick={() => applyPreset(x)} className="min-h-9 rounded-full border border-line px-3 text-xs font-semibold text-muted hover:border-brand hover:text-brand">
+                  {x.name}
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
       </div>
 
       <div className="min-w-0 space-y-4">
