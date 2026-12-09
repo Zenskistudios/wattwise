@@ -58,7 +58,7 @@ export function ApplianceForm({
   };
 
   const applyPreset = (preset: ApplianceInput) => {
-    categoryTouched.current = true;
+    categoryTouched.current = false;
     setValues((v) => fromAppliance(preset, Number(v.tariff) || saved));
     setErrors({});
   };
@@ -70,7 +70,7 @@ export function ApplianceForm({
     setValues((v) => {
       // Picking a suggestion fills the blanks. Anything already typed is kept.
       if (exact && v.watts === "" && v.hoursPerDay === "") {
-        categoryTouched.current = true;
+        categoryTouched.current = false;
         return { ...fromAppliance({ ...exact, name }, Number(v.tariff) || saved) };
       }
       return { ...v, name, category: categoryTouched.current ? v.category : guessCategory(name) };
